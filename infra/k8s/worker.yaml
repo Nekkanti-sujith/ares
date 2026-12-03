@@ -1,0 +1,24 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ares-worker
+  namespace: ares
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ares-worker
+  template:
+    metadata:
+      labels:
+        app: ares-worker
+    spec:
+      containers:
+        - name: worker
+          image: ares-worker:0.1
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: DB_URI
+              value: postgresql://ares:ares@postgres:5432/ares
+            - name: KAFKA_BOOTSTRAP
+              value: kafka:9092

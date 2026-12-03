@@ -23,7 +23,7 @@ router = ModelRouter(
     [
         MockModel("claude", failure_rate=0.3, latency=3),
         MockModel("gpt-5", failure_rate=0.3, latency=3),
-        MockModel("qwen", failure_rate=0.3, latency=3),
+        MockModel("qwen", failure_rate=0.0, latency=3),
     ],
     timeout=10,
 )
