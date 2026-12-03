@@ -1,9 +1,13 @@
 import json
+import time
 
-from confluent_kafka import Consumer
+from confluent_kafka import Consumer, Producer
 from langgraph.checkpoint.postgres import PostgresSaver
+
 from services.agents.resilient_agent import builder, run_task, DB_URI
 
+MAX_ATTEMPTS = 3
+DLQ_TOPIC = "agent-tasks-dlq"
 
 consumer = Consumer({
     "bootstrap.servers": "localhost:9092",
@@ -12,6 +16,30 @@ consumer = Consumer({
     "enable.auto.commit": False,
 })
 consumer.subscribe(["agent-tasks"])
+
+producer = Producer({"bootstrap.servers": "localhost:9092"})
+
+
+def send_to_dlq(data: dict, error: Exception):
+    message = {**data, "error": str(error), "attempts": MAX_ATTEMPTS}
+    producer.produce(DLQ_TOPIC, key=data["task_id"], value=json.dumps(message))
+    producer.flush()
+    print(f"Sent {data['task_id']} to dead-letter queue")
+
+
+def process(graph, data: dict):
+    last_error = None
+    for attempt in range(1, MAX_ATTEMPTS + 1):
+        try:
+            return run_task(graph, data["task_id"], data["task"])
+        except Exception as e:
+            last_error = e
+            print(f"Attempt {attempt}/{MAX_ATTEMPTS} failed for {data['task_id']}: {e}")
+            if attempt < MAX_ATTEMPTS:
+                time.sleep(5 * attempt)  # back off: 5s, then 10s
+    send_to_dlq(data, last_error)
+    return None
+
 
 with PostgresSaver.from_conn_string(DB_URI) as checkpointer:
     checkpointer.setup()
@@ -28,9 +56,11 @@ with PostgresSaver.from_conn_string(DB_URI) as checkpointer:
                 continue
 
             data = json.loads(msg.value())
-            result = run_task(graph, data["task_id"], data["task"])
-            print(f"Finished {data['task_id']}: {result['completed_steps']}")
+            result = process(graph, data)
+            if result:
+                print(f"Finished {data['task_id']}: {result['completed_steps']}")
 
+            # Commit either way: the task either finished or is safely in the DLQ
             consumer.commit(message=msg, asynchronous=False)
     finally:
         consumer.close()
