@@ -6,8 +6,9 @@ from langgraph.graph import StateGraph, START, END
 from langgraph.checkpoint.postgres import PostgresSaver
 
 from services.router.router import ModelRouter, MockModel
+import os
 
-DB_URI = "postgresql://ares:ares@localhost:5432/ares"
+DB_URI = os.getenv("DB_URI", "postgresql://ares:ares@localhost:5432/ares")
 
 
 # 1. The state

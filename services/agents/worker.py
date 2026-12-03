@@ -5,19 +5,23 @@ from confluent_kafka import Consumer, Producer
 from langgraph.checkpoint.postgres import PostgresSaver
 
 from services.agents.resilient_agent import builder, run_task, DB_URI
+import os
+
+KAFKA_BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP", "localhost:9092")
 
 MAX_ATTEMPTS = 3
 DLQ_TOPIC = "agent-tasks-dlq"
 
+
 consumer = Consumer({
-    "bootstrap.servers": "localhost:9092",
+    "bootstrap.servers": KAFKA_BOOTSTRAP,
     "group.id": "ares-agents",
     "auto.offset.reset": "earliest",
     "enable.auto.commit": False,
 })
 consumer.subscribe(["agent-tasks"])
 
-producer = Producer({"bootstrap.servers": "localhost:9092"})
+producer = Producer({"bootstrap.servers": KAFKA_BOOTSTRAP})
 
 
 def send_to_dlq(data: dict, error: Exception):

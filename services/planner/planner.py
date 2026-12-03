@@ -3,8 +3,11 @@ import sys
 import uuid
 
 from confluent_kafka import Producer
+import os
 
-producer = Producer({"bootstrap.servers": "localhost:9092"})
+KAFKA_BOOTSTRAP = os.getenv("KAFKA_BOOTSTRAP", "localhost:9092")
+producer = Producer({"bootstrap.servers": KAFKA_BOOTSTRAP})
+
 
 
 def publish_task(task: str) -> str:
