@@ -1,0 +1,27 @@
+apiVersion: litmuschaos.io/v1alpha1
+kind: ChaosEngine
+metadata:
+  name: ares-worker-chaos
+  namespace: ares
+spec:
+  engineState: active
+  annotationCheck: "false"
+  appinfo:
+    appns: ares
+    applabel: app=ares-worker
+    appkind: deployment
+  chaosServiceAccount: pod-delete-sa
+  jobCleanUpPolicy: delete
+  experiments:
+    - name: pod-delete
+      spec:
+        components:
+          env:
+            - name: TOTAL_CHAOS_DURATION
+              value: "600"
+            - name: CHAOS_INTERVAL
+              value: "30"
+            - name: FORCE
+              value: "true"
+            - name: PODS_AFFECTED_PERC
+              value: "34"

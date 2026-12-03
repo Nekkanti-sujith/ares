@@ -1,0 +1,57 @@
+{
+  "title": "ARES - Self-Healing Agents",
+  "schemaVersion": 39,
+  "time": { "from": "now-30m", "to": "now" },
+  "refresh": "5s",
+  "panels": [
+    {
+      "type": "stat",
+      "title": "Tasks completed",
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 5 },
+      "targets": [{ "expr": "sum(increase(ares_tasks_completed_total[$__range]))" }],
+      "fieldConfig": { "defaults": { "decimals": 0 } }
+    },
+    {
+      "type": "stat",
+      "title": "Completion rate",
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 5 },
+      "targets": [{ "expr": "100 * sum(increase(ares_tasks_completed_total[$__range])) / (sum(increase(ares_tasks_completed_total[$__range])) + (sum(increase(ares_tasks_dead_lettered_total[$__range])) or vector(0)))" }],
+      "fieldConfig": { "defaults": { "unit": "percent", "decimals": 1 } }
+    },
+    {
+      "type": "stat",
+      "title": "Tasks resumed from checkpoint",
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 5 },
+      "targets": [{ "expr": "sum(increase(ares_tasks_resumed_total[$__range]))" }],
+      "fieldConfig": { "defaults": { "decimals": 0 } }
+    },
+    {
+      "type": "stat",
+      "title": "Worker pods up",
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 5 },
+      "targets": [{ "expr": "count(up{job=\"ares-worker\"} == 1)" }]
+    },
+    {
+      "type": "timeseries",
+      "title": "Throughput (tasks per minute)",
+      "gridPos": { "x": 0, "y": 5, "w": 12, "h": 8 },
+      "targets": [{ "expr": "60 * sum(rate(ares_tasks_completed_total[1m]))", "legendFormat": "completed" }]
+    },
+    {
+      "type": "timeseries",
+      "title": "End-to-end task time (incl. recovery)",
+      "gridPos": { "x": 12, "y": 5, "w": 12, "h": 8 },
+      "targets": [
+        { "expr": "histogram_quantile(0.5, sum by (le) (rate(ares_task_end_to_end_seconds_bucket[5m])))", "legendFormat": "p50" },
+        { "expr": "histogram_quantile(0.95, sum by (le) (rate(ares_task_end_to_end_seconds_bucket[5m])))", "legendFormat": "p95" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "type": "timeseries",
+      "title": "Model calls by outcome",
+      "gridPos": { "x": 0, "y": 13, "w": 24, "h": 8 },
+      "targets": [{ "expr": "sum by (model, outcome) (rate(ares_model_calls_total[1m]))", "legendFormat": "{{model}} {{outcome}}" }]
+    }
+  ]
+}

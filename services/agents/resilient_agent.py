@@ -7,6 +7,7 @@ from langgraph.checkpoint.postgres import PostgresSaver
 
 from services.router.router import ModelRouter, MockModel
 import os
+from services.metrics import TASKS_RESUMED
 
 DB_URI = os.getenv("DB_URI", "postgresql://ares:ares@localhost:5432/ares")
 
@@ -57,6 +58,7 @@ def run_task(graph, task_id: str, task: str):
     state = graph.get_state(config)
     if state.values:
         print(f"Resuming {task_id}, done so far: {state.values['completed_steps']}")
+        TASKS_RESUMED.inc()
         return graph.invoke(None, config, durability="sync")
     print(f"Starting {task_id}")
     return graph.invoke(

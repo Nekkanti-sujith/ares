@@ -1,6 +1,7 @@
 import random
 import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
+from services.metrics import MODEL_CALLS
 
 
 class ModelError(Exception):
@@ -64,17 +65,21 @@ class ModelRouter:
             breaker = self.breakers[model.name]
             if breaker.is_open():
                 print(f"  {model.name}: circuit open, skipping")
+                MODEL_CALLS.labels(model.name, "skipped").inc()
                 continue
 
             future = self.executor.submit(model.invoke, prompt)
             try:
                 result = future.result(timeout=self.timeout)
                 breaker.record_success()
+                MODEL_CALLS.labels(model.name, "success").inc()
                 return result
             except FutureTimeout:
                 print(f"  {model.name}: timed out")
+                MODEL_CALLS.labels(model.name, "timeout").inc()
             except Exception as e:
                 print(f"  {model.name}: {e}")
+                MODEL_CALLS.labels(model.name, "error").inc()
             breaker.record_failure()
 
         raise AllModelsFailed("every model failed or is unavailable")

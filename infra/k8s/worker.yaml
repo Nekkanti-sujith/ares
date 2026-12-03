@@ -4,7 +4,7 @@ metadata:
   name: ares-worker
   namespace: ares
 spec:
-  replicas: 2
+  replicas: 3
   selector:
     matchLabels:
       app: ares-worker
@@ -13,12 +13,41 @@ spec:
       labels:
         app: ares-worker
     spec:
+      enableServiceLinks: false
       containers:
         - name: worker
-          image: ares-worker:0.1
+          image: ares-worker:0.3
           imagePullPolicy: IfNotPresent
           env:
             - name: DB_URI
               value: postgresql://ares:ares@postgres:5432/ares
             - name: KAFKA_BOOTSTRAP
               value: kafka:9092
+          ports:
+            - name: metrics
+              containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /metrics
+              port: metrics
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /metrics
+              port: metrics
+            initialDelaySeconds: 15
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ares-worker-metrics
+  namespace: ares
+spec:
+  clusterIP: None
+  selector:
+    app: ares-worker
+  ports:
+    - name: metrics
+      port: 8000
