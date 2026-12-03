@@ -16,13 +16,22 @@ spec:
       enableServiceLinks: false
       containers:
         - name: worker
-          image: ares-worker:0.3
+          image: ares-worker:0.4
           imagePullPolicy: IfNotPresent
           env:
             - name: DB_URI
               value: postgresql://ares:ares@postgres:5432/ares
             - name: KAFKA_BOOTSTRAP
               value: kafka:9092
+            - name: USE_REAL_MODELS
+              value: "true"
+            - name: CLAUDE_MODEL
+              value: claude-haiku-5-5
+            - name: OPENAI_MODEL
+              value: gpt-6-luna
+          envFrom:
+            - secretRef:
+                name: ares-llm-keys
           ports:
             - name: metrics
               containerPort: 8000

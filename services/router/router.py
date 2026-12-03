@@ -1,6 +1,10 @@
 import random
 import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
+
+import anthropic
+import openai
+
 from services.metrics import MODEL_CALLS
 
 
@@ -25,6 +29,45 @@ class MockModel:
         if random.random() < self.failure_rate:
             raise ModelError(f"{self.name} failed")
         return f"[{self.name}] response to: {prompt}"
+
+
+class ClaudeModel:
+    def __init__(self, model: str, timeout: float = 30):
+        self.name = "claude"
+        self.model = model
+        # max_retries=0: let the router decide on fallback, not the SDK
+        self.client = anthropic.Anthropic(timeout=timeout, max_retries=0)
+
+    def invoke(self, prompt: str) -> str:
+        msg = self.client.messages.create(
+            model=self.model,
+            max_tokens=2000,
+            messages=[{"role": "user", "content": prompt}],
+        )
+        # The response can include thinking blocks; keep only the answer text
+        text = "".join(b.text for b in msg.content if b.type == "text")
+        if not text:
+            raise RuntimeError(f"no text in response (stop_reason={msg.stop_reason})")
+        return text
+
+
+class OpenAIModel:
+    def __init__(self, model: str, timeout: float = 30):
+        self.name = "openai"
+        self.model = model
+        self.client = openai.OpenAI(timeout=timeout, max_retries=0)
+
+    def invoke(self, prompt: str) -> str:
+        resp = self.client.chat.completions.create(
+            model=self.model,
+            max_completion_tokens=2000,
+            reasoning_effort="low",
+            messages=[{"role": "user", "content": prompt}],
+        )
+        text = resp.choices[0].message.content
+        if not text:
+            raise RuntimeError(f"empty response (finish_reason={resp.choices[0].finish_reason})")
+        return text
 
 
 class CircuitBreaker:
